@@ -7,7 +7,7 @@ import { formatNaira } from '@/app/lib/utils'
 import { Spinner } from '@/app/components/ui/spinner'
 import { useRowNav } from '@/app/lib/hooks/use-row-nav'
 import { getOrders } from '@/app/actions/orders'
-import type { OrderSummary, OrderStatus, PaymentStatus } from '@/app/lib/types'
+import type { OrderSummary, OrderStatus, PaymentStatus, Pagination } from '@/app/lib/types'
 
 const ORDER_STATUS_STYLES: Record<OrderStatus, string> = {
   PENDING:         'bg-amber-50 text-amber-700 ring-amber-600/20',
@@ -72,26 +72,27 @@ function formatOrderStatus(s: OrderStatus): string {
 
 export function OrdersTable({
   initialOrders,
-  total,
+  initialPagination,
 }: {
   initialOrders: OrderSummary[]
-  total: number
+  initialPagination: Pagination
 }) {
   const { navigatingId, navigate } = useRowNav()
   const [orders, setOrders] = useState(initialOrders)
-  const [count, setCount] = useState(total)
+  const [pagination, setPagination] = useState(initialPagination)
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<OrderStatus | ''>('')
   const [isPending, startTransition] = useTransition()
   const searchRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  function refetch(opts: { search?: string; status?: OrderStatus | '' }) {
+  function refetch(opts: { search?: string; status?: OrderStatus | ''; page?: number }) {
     const s = opts.search ?? search
     const st = opts.status !== undefined ? opts.status : status
+    const pg = opts.page ?? 1
     startTransition(async () => {
-      const res = await getOrders({ search: s || undefined, status: st || undefined, page: 1, limit: 20 })
+      const res = await getOrders({ search: s || undefined, status: st || undefined, page: pg, limit: 20 })
       setOrders(res.orders)
-      setCount(res.pagination.total)
+      setPagination(res.pagination)
     })
   }
 
@@ -112,7 +113,7 @@ export function OrdersTable({
       <div className="mb-6 flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Orders</h1>
-          <p className="mt-0.5 text-sm text-slate-500">{count} orders on the platform.</p>
+          <p className="mt-0.5 text-sm text-slate-500">{pagination.total} orders on the platform.</p>
         </div>
         <div className="relative">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400">
@@ -236,6 +237,37 @@ export function OrdersTable({
           </div>
         )}
       </div>
+
+      {/* Pagination */}
+      {pagination.totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-between">
+          <p className="text-sm text-slate-500">
+            Page {pagination.page} of {pagination.totalPages}
+          </p>
+          <div className="flex gap-2">
+            <button
+              onClick={() => refetch({ page: pagination.page - 1 })}
+              disabled={pagination.page <= 1 || isPending}
+              className={cn(
+                'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+                pagination.page <= 1 ? 'text-slate-300 cursor-not-allowed' : 'text-slate-700 hover:bg-slate-100'
+              )}
+            >
+              Previous
+            </button>
+            <button
+              onClick={() => refetch({ page: pagination.page + 1 })}
+              disabled={pagination.page >= pagination.totalPages || isPending}
+              className={cn(
+                'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+                pagination.page >= pagination.totalPages ? 'text-slate-300 cursor-not-allowed' : 'text-slate-700 hover:bg-slate-100'
+              )}
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </main>
   )
 }

@@ -6,5 +6,5 @@ export const metadata: Metadata = { title: 'Orders' }
 
 export default async function OrdersPage() {
   const { orders, pagination } = await getOrders({ page: 1, limit: 20 })
-  return <OrdersTable initialOrders={orders} total={pagination.total} />
+  return <OrdersTable initialOrders={orders} initialPagination={pagination} />
 }
